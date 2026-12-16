@@ -4,7 +4,7 @@ import {useNavigate} from "react-router";
 import {useWorkoutFlow} from "~/features/workoutFlow/useWorkoutFlow";
 import type {WorkoutEntry} from "~/types/workoutEntry";
 import type {Exercise, LoggingType} from "~/types/exercise";
-import {formatLine, pickBest, pickBestForExercise, getLastSessionRange} from "~/utils/formatWorkout";
+import {pickBest, pickBestForExercise, getLastSessionRange} from "~/utils/formatWorkout";
 import {CategoryStep} from "~/components/CategoryStep";
 import {MuscleStep} from "~/components/MuscleStep";
 import {ExerciseStep} from "~/components/ExerciseStep";
@@ -31,6 +31,9 @@ import {RoutineHub} from "~/components/RoutineHub";
 import {createExercise} from "~/server/exercise.server";
 import {getOptionalUserId} from "~/server/session.server";
 import {GuestLog} from "~/components/GuestLog";
+import {ExerciseLogCard} from "~/components/ExerciseLogCard";
+import {Button} from "~/components/Button";
+import {PageHeader} from "~/components/PageHeader";
 
 function toDateStr(date: Date) {
     const d = new Date(date);
@@ -222,6 +225,55 @@ export async function action({request}: Route.ActionArgs){
 }
 
 
+function Breadcrumb({flow}: {flow: ReturnType<typeof useWorkoutFlow>}) {
+    if (flow.step === "category" || flow.step === "routines" || flow.step === "routineHub") return null;
+
+    const parts: {label: string; onClick: () => void}[] = [];
+
+    if (flow.category) {
+        parts.push({
+            label: flow.category === "upper" ? "Upper" : flow.category === "lower" ? "Lower" : "Cardio",
+            onClick: () => flow.setStep("category"),
+        });
+    }
+
+    if (flow.muscle && flow.step !== "muscle") {
+        parts.push({
+            label: flow.muscle.charAt(0).toUpperCase() + flow.muscle.slice(1),
+            onClick: () => flow.setStep("muscle"),
+        });
+    }
+
+    if (flow.step === "log" || flow.step === "exercise") {
+        // current step, not clickable
+    }
+
+    return (
+        <>
+            {flow.activeRoutine && flow.step !== "log" && (
+                <div className="flex items-center justify-center gap-2 text-xs text-neutral-400 mb-2">
+                    <span>Adding to "{flow.activeRoutine.name}"</span>
+                    <button onClick={() => flow.returnToRoutineHub()} className="underline text-blue-400">
+                        Back to routine
+                    </button>
+                </div>
+            )}
+            <div className="flex justify-center items-center gap-1 text-xs text-neutral-400 mb-2">
+                {parts.map((p, i) => (
+                    <span key={i} className="flex items-center gap-1">
+                    <button onClick={p.onClick} className="underline hover:text-neutral-200">
+                        {p.label}
+                    </button>
+                    <span>›</span>
+                </span>
+                ))}
+                <span className="text-neutral-200 font-bold capitalize">{flow.step}</span>
+            </div>
+        </>
+    );
+}
+
+
 export default function Log(){
     const loaderData = useLoaderData<typeof loader>();
     if (loaderData.isGuest){
@@ -306,53 +358,6 @@ export default function Log(){
         fetcher.submit(formData, {method: "post"});
     }
 
-    function Breadcrumb({flow}: {flow: ReturnType<typeof useWorkoutFlow>}) {
-        if (flow.step === "category") return null;
-
-        const parts: {label: string; onClick: () => void}[] = [];
-
-        if (flow.category) {
-            parts.push({
-                label: flow.category === "upper" ? "Upper" : flow.category === "lower" ? "Lower" : "Cardio",
-                onClick: () => flow.setStep("category"),
-            });
-        }
-
-        if (flow.muscle && flow.step !== "muscle") {
-            parts.push({
-                label: flow.muscle.charAt(0).toUpperCase() + flow.muscle.slice(1),
-                onClick: () => flow.setStep("muscle"),
-            });
-        }
-
-        if (flow.step === "log" || flow.step === "exercise") {
-            // current step, not clickable
-        }
-
-        return (
-            <>
-                {flow.activeRoutine && flow.step !== "routineHub" && flow.step !== "log" && (
-                    <div className="flex items-center justify-center gap-2 text-xs text-neutral-400 mb-2">
-                        <span>Adding to "{flow.activeRoutine.name}"</span>
-                        <button onClick={() => flow.returnToRoutineHub()} className="underline text-blue-400">
-                            Back to routine
-                        </button>
-                    </div>
-                )}
-                <div className="flex justify-center items-center gap-1 text-xs text-neutral-400 mb-2">
-                    {parts.map((p, i) => (
-                        <span key={i} className="flex items-center gap-1">
-                    <button onClick={p.onClick} className="underline hover:text-neutral-200">
-                        {p.label}
-                    </button>
-                    <span>›</span>
-                </span>
-                    ))}
-                    <span className="text-neutral-200 font-bold capitalize">{flow.step}</span>
-                </div>
-            </>
-        );
-    }
 
     const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
 
@@ -395,9 +400,7 @@ export default function Log(){
 
     return (
         <div className="min-h-screen bg-gray-800 text-neutral-200 pb-24">
-            <div className="font-bold text-4xl flex justify-center items-center p-3">
-                League Fitness
-            </div>
+           <PageHeader/>
             {fetcher.data?.error && (
                 <p className="text-red-400 text-center px-4 py-2">{fetcher.data.error}</p>
             )}
@@ -416,14 +419,6 @@ export default function Log(){
                         />
                     )}
 
-                    {flow.step === "routineHub" && (() => {
-                        console.log("routineHub render check:", {
-                            activeRoutine: flow.activeRoutine,
-                            matchFound: flow.activeRoutine ? routines.some((r) => r.id === flow.activeRoutine!.id) : "no active routine",
-                            routinesIds: routines.map((r) => r.id),
-                        });
-                        return null;
-                    })()}
 
 
                     {flow.step === "routineHub" && flow.activeRoutine && (
@@ -622,13 +617,17 @@ export default function Log(){
                     )}
                 </div>
 
-                <div className="py-2 flex justify-center pt-8">
+                <div className="flex justify-center pt-6 pb-1">
                     <button
+                        type="button"
                         onClick={() => setShowCalendar((v) => !v)}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-full border border-neutral-500 text-neutral-300 text-sm font-bold hover:border-neutral-400 transition-colors"
+                        aria-expanded={showCalendar}
+                        className="flex items-center gap-2 rounded-full bg-neutral-700 px-4 py-2 text-sm font-medium
+                   text-neutral-200 transition hover:bg-neutral-600 active:scale-95"
                     >
-                        📅 {showCalendar ? "Hide Calendar" : "View Calendar"}
-                    </button>
+                        <span>📅</span>
+                        <span>Calendar</span>
+                        <span className={`text-neutral-400 transition-transform ${showCalendar ? "" : "rotate-180"}`}>⌄</span>                    </button>
                 </div>
 
                 {showCalendar && (
@@ -648,62 +647,38 @@ export default function Log(){
                     </div>
                 )}
 
-                <h2 className="font-bold mt-4 px-4">
-                    {date === clientToday ? "Today's Logs" : `Logs for ${date}`}
-                </h2>
+                <div className="w-full max-w-sm mx-auto px-4 mt-3">
+                    <div className="flex items-baseline justify-between mb-2">
+                        <h2 className="font-bold text-lg">
+                            {date === clientToday ? "Today's Logs" : `Logs for ${date}`}
+                        </h2>
+                        {groupedByExercise.size > 0 && (
+                            <span className="text-xs text-neutral-400">
+                {groupedByExercise.size} exercise{groupedByExercise.size === 1 ? "" : "s"}
+            </span>
+                        )}
+                    </div>
 
-                {groupedByExercise.size === 0 && (
-                    <p className="px-4 py-4 text-neutral-400">No workouts logged this day.</p>
-                )}
-
-                {Array.from(groupedByExercise.entries()).map(([exerciseName, entries]) => {
-                    const best = pickBest(entries);
-                    const isExpanded = expandedExercises.has(exerciseName);
-
-                    return (
-                        <div key={exerciseName} className="px-4 py-2 border-b border-neutral-700">
-                            <div className="flex justify-between items-center">
-                                <div>
-                                    {exerciseName} — {formatLine(best)}
-                                    {" — "}{best.createdAt.toDateString()}
-                                </div>
-                                <button
-                                    className="text-red-400 px-2"
-                                    onClick={() => deleteWorkout(best.id)}
-                                    aria-label={`Delete ${exerciseName} log`}
-                                >
-                                    X
-                                </button>
-                            </div>
-
-                            {entries.length > 1 && (
-                                <button
-                                    className="text-xs text-blue-400 mt-1"
-                                    onClick={() => toggleExpanded(exerciseName)}
-                                >
-                                    {isExpanded ? "Hide all sets" : `Show all ${entries.length} sets`}
-                                </button>
-                            )}
-
-                            {isExpanded && (
-                                <div className="mt-2 flex flex-col gap-1 pl-4">
-                                    {entries.map((w) => (
-                                        <div key={w.id} className="flex justify-between items-center text-sm">
-                                            <div>{formatLine(w)}{w.id === best.id ? " ⭐" : ""}</div>
-                                            <button
-                                                className="text-red-400 px-2"
-                                                onClick={() => deleteWorkout(w.id)}
-                                                aria-label={`Delete this set`}
-                                            >
-                                                X
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
+                    {groupedByExercise.size === 0 ? (
+                        <p className="rounded-xl border border-dashed border-neutral-700 py-6 text-center text-sm text-neutral-500">
+                            No workouts logged this day.
+                        </p>
+                    ) : (
+                        <div className="flex flex-col gap-1">
+                            {Array.from(groupedByExercise.entries()).map(([exerciseName, entries]) => (
+                                <ExerciseLogCard
+                                    key={exerciseName}
+                                    exerciseName={exerciseName}
+                                    entries={entries}
+                                    best={pickBest(entries)}
+                                    isExpanded={expandedExercises.has(exerciseName)}
+                                    onToggle={() => toggleExpanded(exerciseName)}
+                                    onDelete={deleteWorkout}
+                                />
+                            ))}
                         </div>
-                    );
-                })}
+                    )}
+                </div>
             </div>
             <NavBar/>
         </div>

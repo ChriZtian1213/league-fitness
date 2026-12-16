@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from "react";
 import {requireUserId} from "~/server/session.server";
 import {searchUsers, getFriendsList} from "~/server/user.server";
 import {NavBar} from "~/components/NavBar";
+import {PageHeader} from "~/components/PageHeader";
 
 export async function loader({request}: Route.LoaderArgs) {
     const userId = await requireUserId(request);
@@ -42,9 +43,7 @@ export default function Search() {
 
     return (
         <div className="min-h-screen bg-gray-800 text-neutral-200 pb-24">
-            <div className="font-bold text-4xl flex justify-center items-center p-3">
-                League Fitness
-            </div>
+            <PageHeader />
             <div className="font-bold text-xl flex justify-center items-center p-3">
                 Search
             </div>

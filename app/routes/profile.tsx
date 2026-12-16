@@ -18,6 +18,7 @@ import {getPostsByUser, getPostCount, getRepostedPostsByUser} from "~/server/pos
 import {ImageCropModal, type ShapeOption} from "~/components/ImageCropModal";
 import {getPublicWorkoutDates} from "~/server/workout.server";
 import {WorkoutCalendar} from "~/components/WorkoutCalendar";
+import {PageHeader} from "~/components/PageHeader";
 
 const PROFILE_SHAPE_OPTIONS: ShapeOption[] = [
     {key: "circle", aspect: 1, cropShape: "round", label: "Profile Photo"},
@@ -201,8 +202,8 @@ export default function Profile() {
                     </button>
                 )}
 
-                <div className="flex-1 text-center font-bold text-4xl p-3">
-                    League Fitness
+                <div className="flex-1 ">
+                    <PageHeader />
                 </div>
 
                 {isOwnProfile ? (

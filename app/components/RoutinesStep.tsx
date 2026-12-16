@@ -19,6 +19,8 @@ import type { RoutineEntry } from "~/server/routine.server";
 import type {LoggingType} from "~/types/exercise";
 import type {Category, Muscle} from "~/types/workout";
 import {CreateExerciseForm} from "~/components/CreateExerciseForm";
+import {Button} from "~/components/Button";
+import {SegmentedControl} from "~/components/SegmentedControl";
 
 type CatalogEntry = {
     exercise: string;
@@ -46,6 +48,17 @@ type Props = {
     onCancelEdit: () => void;
 }
 
+const inputClass =
+    "w-full rounded-xl border border-neutral-600 bg-transparent px-3 py-2 text-neutral-200 " +
+    "placeholder:text-neutral-500 focus:border-green-600 focus:outline-none";
+
+const categoryOptions: {value: "all" | Category; label: string}[] = [
+    {value: "all", label: "All"},
+    {value: "upper", label: "Upper"},
+    {value: "lower", label: "Lower"},
+    {value: "cardio", label: "Cardio"},
+];
+
 function SortableRoutineRow({
                                 routine,
                                 onStartRoutine,
@@ -69,34 +82,35 @@ function SortableRoutineRow({
         <div
             ref={setNodeRef}
             style={style}
-            className="flex items-center gap-2 border-b border-neutral-700 py-2 bg-gray-800"
+            className="flex items-center rounded-xl border border-neutral-600 bg-neutral-700"
         >
             <div
                 {...attributes}
                 {...listeners}
-                className="text-neutral-500 px-2 cursor-grab active:cursor-grabbing touch-none"
+                className="cursor-grab touch-none py-3 pl-3 pr-1 text-neutral-500 active:cursor-grabbing"
             >
                 ⠿
             </div>
             <button
+                type="button"
                 onClick={() => onStartRoutine(routine)}
-                className="flex-1 text-left"
+                className="flex-1 py-2.5 pl-2 text-left transition hover:bg-neutral-600 rounded-r-none"
             >
-                <p className="font-bold">{routine.name}</p>
+                <p className="font-semibold leading-tight">{routine.name}</p>
                 <p className="text-xs text-neutral-400">{routine.exerciseNames.length} exercises</p>
             </button>
-            <button
-                onClick={() => onStartEditing(routine)}
-                className="text-blue-400 text-xs px-2"
-            >
-                Edit
-            </button>
-            <button
-                onClick={() => onDeleteRoutine(routine.id)}
-                className="text-red-400 text-xs px-2"
-            >
-                Delete
-            </button>
+            <div className="flex items-center gap-1 pr-2">
+                <Button variant="link" className="px-2 py-2" onClick={() => onStartEditing(routine)}>
+                    Edit
+                </Button>
+                <button
+                    type="button"
+                    onClick={() => onDeleteRoutine(routine.id)}
+                    className="px-2 py-2 text-xs text-red-400/80 transition hover:text-red-400"
+                >
+                    Delete
+                </button>
+            </div>
         </div>
     );
 }
@@ -227,7 +241,7 @@ export function RoutinesStep({routines, exerciseCatalog, onReorderRoutines,
 
     if (isCreatingExercise) {
         return (
-            <div className="flex flex-col items-center gap-2 w-full max-w-md px-4">
+            <div className="flex flex-col items-center gap-2 w-full max-w-sm px-4">
                 <CreateExerciseForm
                     initialName={query}
                     onCreate={(name, category, muscle, loggingTypes) => {
@@ -245,44 +259,40 @@ export function RoutinesStep({routines, exerciseCatalog, onReorderRoutines,
     }
 
     if (isCreating || editingRoutine) {
+        const filtersActive = categoryFilter !== "all" || selectedMuscles.size > 0 || !!query;
+
         return (
-            <div className="flex flex-col items-center gap-2 w-full max-w-md px-4">
+            <div className="flex flex-col items-center gap-3 w-full max-w-sm px-4">
                 <p className="font-bold text-xl">{editingRoutine ? "Edit Routine" : "New Routine"}</p>
+
                 <input
                     type="text"
                     placeholder="Routine name (e.g. Push Day)"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="border rounded-md px-3 py-2 bg-transparent text-neutral-200 w-full"
+                    className={inputClass}
                 />
 
-                <div className="flex border border-neutral-500 rounded-md overflow-hidden text-sm">
-                    {(["all", "upper", "lower", "cardio"] as const).map((c) => (
-                        <button
-                            key={c}
-                            type="button"
-                            onClick={() => {
-                                setCategoryFilter(c);
-                                setSelectedMuscles(new Set());
-                            }}
-                            className={`px-3 py-1.5 ${categoryFilter === c ? "bg-neutral-500" : ""}`}
-                        >
-                            {c === "all" ? "All" : c === "upper" ? "Upper" : c === "lower" ? "Lower" : "Cardio"}
-                        </button>
-                    ))}
-                </div>
+                <SegmentedControl
+                    options={categoryOptions}
+                    value={categoryFilter}
+                    onChange={(c) => {
+                        setCategoryFilter(c);
+                        setSelectedMuscles(new Set());
+                    }}
+                />
 
                 {categoryFilter !== "cardio" && musclesForCurrentCategory.length > 0 && (
-                    <div className="flex flex-wrap justify-center gap-2">
+                    <div className="flex flex-wrap justify-center gap-1.5">
                         {musclesForCurrentCategory.map((m) => (
                             <button
                                 key={m}
                                 type="button"
                                 onClick={() => toggleMuscle(m)}
-                                className={`px-3 py-1.5 border rounded-md text-sm ${
+                                className={`rounded-lg border px-2.5 py-1 text-xs transition ${
                                     selectedMuscles.has(m)
-                                        ? "bg-neutral-500 border-neutral-400"
-                                        : "border-neutral-600"
+                                        ? "border-green-600 bg-neutral-700 text-white"
+                                        : "border-neutral-600 text-neutral-400 hover:text-neutral-200"
                                 }`}
                             >
                                 {m.charAt(0).toUpperCase() + m.slice(1)}
@@ -291,43 +301,40 @@ export function RoutinesStep({routines, exerciseCatalog, onReorderRoutines,
                     </div>
                 )}
 
-                <button
-                    type="button"
-                    onClick={() => {
-                        setCategoryFilter("all");
-                        setSelectedMuscles(new Set());
-                        setQuery("");
-                    }}
-                    className={`text-xs text-neutral-400 underline ${
-                        categoryFilter === "all" && selectedMuscles.size === 0 && !query ? "invisible pointer-events-none" : ""
-                    }`}
-                >
-                    Clear filters
-                </button>
-
                 <input
                     type="text"
                     placeholder="Search exercises..."
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    className="border rounded-md px-3 py-2 bg-transparent text-neutral-200 w-full"
+                    className={inputClass}
                     autoComplete="off"
                 />
 
-                <p className="text-xs text-neutral-400 self-start">
-                    {selectedExercises.length} selected
-                </p>
+                <div className="flex w-full items-center justify-between">
+                    <p className="text-xs text-neutral-400">{selectedExercises.length} selected</p>
+                    <Button
+                        variant="link"
+                        className={filtersActive ? "" : "invisible pointer-events-none"}
+                        onClick={() => {
+                            setCategoryFilter("all");
+                            setSelectedMuscles(new Set());
+                            setQuery("");
+                        }}
+                    >
+                        Clear filters
+                    </Button>
+                </div>
 
-                <div className="flex flex-wrap justify-center gap-2 max-h-64 overflow-y-auto w-full">
+                <div className="flex flex-wrap justify-center gap-1.5 max-h-64 overflow-y-auto w-full">
                     {filteredExercises.map((exerciseName) => (
                         <button
                             key={exerciseName}
                             type="button"
                             onClick={() => toggleExercise(exerciseName)}
-                            className={`px-3 py-2 border rounded-md text-sm ${
+                            className={`rounded-lg border px-3 py-1.5 text-sm transition ${
                                 selectedExercises.includes(exerciseName)
-                                    ? "bg-neutral-500 border-neutral-400"
-                                    : "border-neutral-600"
+                                    ? "border-green-600 bg-neutral-700 text-white"
+                                    : "border-neutral-600 text-neutral-300 hover:bg-neutral-700/50"
                             }`}
                         >
                             {exerciseName}
@@ -352,48 +359,36 @@ export function RoutinesStep({routines, exerciseCatalog, onReorderRoutines,
                                 </button>
                             </p>
                         ) : (
-                            <button
-                                type="button"
-                                onClick={() => setIsCreatingExercise(true)}
-                                className="border rounded-md px-4 py-2 text-sm"
-                            >
+                            <Button variant="secondary" onClick={() => setIsCreatingExercise(true)}>
                                 + Create Exercise
-                            </button>
+                            </Button>
                         )}
                     </div>
                 )}
 
-                <div className="flex gap-2 mt-2">
-                    <button
-                        onClick={handleSave}
-                        className="border rounded-md px-4 py-2 font-bold bg-green-700"
-                    >
+                <div className="flex gap-2 mt-1">
+                    <Button variant="primary" onClick={handleSave}>
                         {editingRoutine ? "Save Changes" : "Save Routine"}
-                    </button>
-                    <button
-                        onClick={handleCancel}
-                        className="border rounded-md px-4 py-2"
-                    >
-                        Cancel
-                    </button>
+                    </Button>
+                    <Button variant="secondary" onClick={handleCancel}>Cancel</Button>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="flex flex-col items-center gap-2 w-full max-w-md px-4">
+        <div className="flex flex-col items-center gap-3 w-full max-w-sm px-4">
             <p className="font-bold text-xl">Routines</p>
 
             {routines.length === 0 && (
-                <p className="text-neutral-400 text-sm text-center py-2">
-                    No routines yet — create one to log a whole workout in one tap.
+                <p className="w-full rounded-xl border border-dashed border-neutral-700 py-6 px-4 text-center text-sm text-neutral-500">
+                    No routines yet. Create one to log a whole workout in one tap.
                 </p>
             )}
 
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={localRoutines.map((r) => r.id)} strategy={verticalListSortingStrategy}>
-                    <div className="flex flex-col gap-2 w-full">
+                    <div className="flex flex-col gap-1 w-full">
                         {localRoutines.map((r) => (
                             <SortableRoutineRow
                                 key={r.id}
@@ -407,16 +402,11 @@ export function RoutinesStep({routines, exerciseCatalog, onReorderRoutines,
                 </SortableContext>
             </DndContext>
 
-            <button
-                onClick={startCreating}
-                className="border rounded-md px-4 py-2 font-bold bg-green-700 mt-2"
-            >
+            <Button variant="primary" className="w-full" onClick={startCreating}>
                 + New Routine
-            </button>
+            </Button>
 
-            <button className="mt-4 size-16 border" onClick={onBack}>
-                🔙 Return
-            </button>
+            <Button variant="secondary" onClick={onBack}>← Return</Button>
         </div>
     );
 }

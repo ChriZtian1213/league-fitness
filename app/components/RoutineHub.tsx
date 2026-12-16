@@ -17,6 +17,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import type {RoutineEntry} from "~/server/routine.server";
 import type {WorkoutEntry} from "~/types/workoutEntry";
+import {Button} from "~/components/Button";
 
 type Props = {
     routine: RoutineEntry;
@@ -55,20 +56,24 @@ function SortableExerciseRow({
         <div
             ref={setNodeRef}
             style={style}
-            className="flex items-center gap-2 border rounded-md bg-gray-800"
+            className={`flex items-center rounded-xl border bg-neutral-700 ${
+                isLogged ? "border-green-600/70" : "border-neutral-600"
+            }`}
         >
             <div
                 {...attributes}
                 {...listeners}
-                className="text-neutral-500 pl-3 py-3 cursor-grab active:cursor-grabbing touch-none"
+                className="cursor-grab touch-none py-3 pl-3 pr-1 text-neutral-500 active:cursor-grabbing"
             >
                 ⠿
             </div>
             <button
+                type="button"
                 onClick={() => onSelectExercise(exerciseName)}
-                className="flex-1 flex items-center justify-between pr-4 py-3 hover:bg-neutral-700 transition-colors rounded-r-md"
+                className="flex flex-1 items-center justify-between rounded-r-xl py-3 pl-2 pr-4 text-left
+                           text-sm font-semibold transition hover:bg-neutral-700/50"
             >
-                <span>{exerciseName}</span>
+                <span className={isLogged ? "text-neutral-400" : ""}>{exerciseName}</span>
                 {isLogged && <span className="text-green-400">✓</span>}
             </button>
         </div>
@@ -87,6 +92,8 @@ export function RoutineHub({routine, workouts, todayDateStr, onSelectExercise, o
             .filter((w) => toDateStr(w.createdAt) === todayDateStr)
             .map((w) => w.exercise)
     );
+
+    const loggedCount = localOrder.filter((n) => loggedToday.has(n)).length;
 
     const sensors = useSensors(
         useSensor(PointerSensor, {activationConstraint: {distance: 8}}),
@@ -107,13 +114,17 @@ export function RoutineHub({routine, workouts, todayDateStr, onSelectExercise, o
     }
 
     return (
-        <div className="flex flex-col items-center gap-2 w-full max-w-md px-4">
-            <p className="font-bold text-xl">{routine.name}</p>
-            <p className="text-xs text-neutral-400">{routine.exerciseNames.length} exercises</p>
+        <div className="flex flex-col items-center gap-3 w-full max-w-sm px-4">
+            <div className="text-center">
+                <p className="font-bold text-xl">{routine.name}</p>
+                <p className="text-xs text-neutral-400">
+                    {loggedCount} of {localOrder.length} done today
+                </p>
+            </div>
 
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={localOrder} strategy={verticalListSortingStrategy}>
-                    <div className="flex flex-col gap-2 w-full mt-2">
+                    <div className="flex flex-col gap-1 w-full">
                         {localOrder.map((exerciseName) => (
                             <SortableExerciseRow
                                 key={exerciseName}
@@ -126,20 +137,11 @@ export function RoutineHub({routine, workouts, todayDateStr, onSelectExercise, o
                 </SortableContext>
             </DndContext>
 
-            <button
-                onClick={onEditRoutine}
-                className="text-sm text-blue-400 underline mt-2"
-            >
-                Edit Routine
-            </button>
+            <Button variant="link" onClick={onEditRoutine}>Edit routine</Button>
 
-            <div className="flex flex-row">
-                <button className="mt-4 size-16 border" onClick={onReturnToRoutines}>
-                    🔙 Return
-                </button>
-                <button className="mt-4 size-16 border" onClick={onHome}>
-                    Home
-                </button>
+            <div className="flex gap-2">
+                <Button variant="secondary" onClick={onReturnToRoutines}>← Return</Button>
+                <Button variant="secondary" onClick={onHome}>Home</Button>
             </div>
         </div>
     );

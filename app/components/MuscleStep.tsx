@@ -1,4 +1,5 @@
 import type { Category, Muscle } from "../types/workout.ts"
+import {Button} from "~/components/Button";
 
 type Props = {
     category: Category
@@ -12,35 +13,38 @@ const categoryLabels: Record<Category, string> = {
     cardio: "Cardio",
 };
 
-export function MuscleStep({category, onSelect, onBack}: Props)  {
+const musclesByCategory: Record<Exclude<Category, "cardio">, {value: Muscle; label: string}[]> = {
+    upper: [
+        {value: "shoulders", label: "Shoulders"},
+        {value: "chest", label: "Chest"},
+        {value: "triceps", label: "Triceps"},
+        {value: "back", label: "Back"},
+        {value: "biceps", label: "Biceps"},
+        {value: "abs", label: "Abs"},
+    ],
+    lower: [
+        {value: "quads", label: "Quads"},
+        {value: "hamstrings", label: "Hamstrings"},
+        {value: "glutes", label: "Glutes"},
+        {value: "hips", label: "Hips"},
+        {value: "calves", label: "Calves"},
+    ],
+};
+
+export function MuscleStep({category, onSelect, onBack}: Props) {
+    const muscles = category === "cardio" ? [] : musclesByCategory[category];
+
     return (
-        <div className="flex flex-col items-center gap-2">
-            <p className="font-bold text-xl">{categoryLabels[category]}</p>
+        <div className="flex flex-col items-center gap-3 w-full max-w-sm px-4">
+            <div className="grid grid-cols-3 gap-2 w-full">
+                {muscles.map((m) => (
+                    <Button key={m.value} variant="card" onClick={() => onSelect(m.value)}>
+                        {m.label}
+                    </Button>
+                ))}
+            </div>
 
-            {category === "upper" && (
-                <div className="flex flex-row flex-wrap justify-center gap-2">
-                    <button className="size-24 border" onClick={() => onSelect("shoulders")}>Shoulders</button>
-                    <button className="size-24 border" onClick={() => onSelect("chest")}>Chest</button>
-                    <button className="size-24 border" onClick={() => onSelect("triceps")}>Triceps</button>
-                    <button className="size-24 border" onClick={() => onSelect("back")}>Back</button>
-                    <button className="size-24 border" onClick={() => onSelect("biceps")}>Biceps</button>
-                    <button className="size-24 border" onClick={() => onSelect("abs")}>Abs</button>
-                </div>
-            )}
-
-            {category === "lower" && (
-                <div className="flex flex-row flex-wrap justify-center gap-2">
-                    <button className="size-24 border" onClick={() => onSelect("quads")}>Quads</button>
-                    <button className="size-24 border" onClick={() => onSelect("hamstrings")}>Hamstrings</button>
-                    <button className="size-24 border" onClick={() => onSelect("glutes")}>Glutes</button>
-                    <button className="size-24 border" onClick={() => onSelect("hips")}>Hips</button>
-                    <button className="size-24 border" onClick={() => onSelect("calves")}>Calves</button>
-                </div>
-            )}
-
-            <button className="mt-4 size-16 border" onClick={onBack}>
-                🔙 Return
-            </button>
+            <Button variant="secondary" onClick={onBack}>← Return</Button>
         </div>
     )
 }

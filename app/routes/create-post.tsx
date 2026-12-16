@@ -8,6 +8,7 @@ import {CooldownTimer} from "~/components/CooldownTimer";
 import {ImageCropModal, type ShapeOption} from "~/components/ImageCropModal";
 import {getUserById, getResendCooldownSeconds} from "~/server/user.server";
 import { uploadImage } from "~/server/blob.server";
+import {PageHeader} from "~/components/PageHeader";
 
 const SHAPE_OPTIONS: ShapeOption[] = [
     {key: "square", aspect: 1, cropShape: "rect", label: "Square"},
@@ -104,9 +105,7 @@ export default function CreatePost() {
                 </div>
             )}
 
-            <div className="font-bold text-4xl flex justify-center items-center p-3">
-                League Fitness
-            </div>
+            <PageHeader />
             <h1 className="font-bold text-xl p-4">New Post</h1>
 
             <Form

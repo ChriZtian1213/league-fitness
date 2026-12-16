@@ -7,23 +7,11 @@ type Props = {
 export function NavBar({ isGuest = false }: Props) {
 
     const linkClass = ({isActive}: {isActive: boolean}) =>
-        `flex flex-1 flex-col items-center justify-center gap-1 border-r border-gray-600 text-center py-1 ${
+        `flex flex-1 flex-col items-center justify-center gap-1 border-r border-gray-600 last:border-r-0 text-center py-1 ${
             isActive ? "text-white" : "text-gray-400"
         }`;
 
-    const lockedClass = "flex flex-1 flex-col items-center justify-center gap-1 border-r border-gray-600 text-center py-1 text-gray-600 opacity-50";
-
-    function LockedTab({icon, label}: {icon: string; label: string}) {
-        return (
-            <button
-                onClick={() => alert("Sign up to unlock this feature.")}
-                className={lockedClass}
-            >
-                <span className="text-2xl">🔒</span>
-                <span className="text-xs leading-tight">{label}</span>
-            </button>
-        );
-    }
+    const lockedClass = "flex flex-1 flex-col items-center justify-center gap-1 border-r border-gray-600 last:border-r-0 text-center py-1 text-gray-600 opacity-50";
 
     return (
         <div className="fixed bottom-0 left-0 w-full flex bg-gray-900 px-1 py-3 border-t border-black">

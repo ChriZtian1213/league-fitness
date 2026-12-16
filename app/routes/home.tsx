@@ -14,6 +14,7 @@ import {getUnreadNotificationCount} from "~/server/notification.server";
 import {getUnreadMessageCount} from "~/server/message.server";
 import {getOptionalUserId} from "~/server/session.server";
 import {GuestHome} from "~/components/GuestHome";
+import {PageHeader} from "~/components/PageHeader";
 
 export type PostEntry = Awaited<ReturnType<typeof getFeed>>[number];
 
@@ -199,9 +200,7 @@ export default function Home() {
                     )}
                 </Link>
 
-                <div className="text-center font-bold text-4xl p-3 whitespace-nowrap">
-                    League Fitness
-                </div>
+               <PageHeader />
 
                 <Link
                     to="/messages"

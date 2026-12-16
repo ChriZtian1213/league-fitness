@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Category, Muscle} from "../types/workout.ts";
 import type { Exercise, LoggingType } from "../types/exercise.ts";
+import {Button} from "~/components/Button";
 
 const MAX_VISIBLE_EXERCISES = 6;
 
@@ -13,12 +14,11 @@ type Props = {
     onCreateExercise: (name: string, loggingTypes: LoggingType[]) => void
     onBack: () => void
     onHome?: ()=> void
-
 }
 
 const muscleLabels: Record<Muscle, string> = {
     chest: "Chest", back: "Back", triceps: "Triceps", shoulders: "Shoulders", biceps: "Biceps",
-    glutes: "Glutes", hamstrings: "Hamstrings", quads: "Quads", calves: "Calves",
+    glutes: "Glutes", hips: "Hips", hamstrings: "Hamstrings", quads: "Quads", calves: "Calves",
     abs: "Abs",
 };
 
@@ -26,10 +26,17 @@ const categoryLabels: Record<Category, string> = {
     upper: "Upper Body", lower: "Lower Body", cardio: "Cardio",
 };
 
+const loggingTypeLabels: Partial<Record<LoggingType, string>> = {
+    standard: "Standard",
+    dumbbell: "Dumbbell",
+    bodyweight: "Bodyweight",
+    "starting-weight": "Plate Calculator",
+};
+
 export function ExerciseStep({ category, muscle, exercises, onSelectExercise, existingExerciseNames, onCreateExercise, onBack, onHome}: Props) {
     const [query, setQuery] = useState("");
-    const [loggingType, setLoggingType] = useState<LoggingType>("standard");
     const [selectedLoggingTypes, setSelectedLoggingTypes] = useState<Set<LoggingType>>(new Set(["standard"]));
+
     function toggleLoggingType(type: LoggingType) {
         setSelectedLoggingTypes((prev) => {
             const next = new Set(prev);
@@ -43,33 +50,22 @@ export function ExerciseStep({ category, muscle, exercises, onSelectExercise, ex
     }
 
     const filteredExercises = exercises.filter((exercise) => {
-        const matchesQuery = exercise.name
-            .toLowerCase()
-            .includes(query.toLowerCase())
-
+        const matchesQuery = exercise.name.toLowerCase().includes(query.toLowerCase());
         const matchesCategory = exercise.category === category;
-
         const matchesMuscle = muscle === null || exercise.muscle === muscle;
-
-        return (
-            matchesQuery && matchesCategory && matchesMuscle
-        )
-    })
+        return matchesQuery && matchesCategory && matchesMuscle;
+    });
 
     const visibleExercises = filteredExercises.slice(0, MAX_VISIBLE_EXERCISES);
-
-    const noResults = query.length > 0 && filteredExercises.length === 0
+    const noResults = query.length > 0 && filteredExercises.length === 0;
 
     const exactExistingMatch = existingExerciseNames.find(
         (name) => name.toLowerCase() === query.toLowerCase()
     );
 
-    const heading = muscle ? muscleLabels[muscle] : categoryLabels[category];
 
     return (
-        <div className={"flex flex-col items-center gap-2"}>
-            <p className="font-bold text-xl">{heading}</p>
-
+        <div className="flex flex-col items-center gap-3 w-full max-w-sm px-4">
             <input
                 type="text"
                 placeholder="Search exercise..."
@@ -77,24 +73,24 @@ export function ExerciseStep({ category, muscle, exercises, onSelectExercise, ex
                 onChange={(e) => setQuery(e.target.value)}
                 list="existing-exercise-names"
                 autoComplete="off"
-                className="border rounded-md px-3 py-2 bg-transparent text-neutral-200 w-64"
+                className="border border-neutral-600 rounded-xl px-3 py-2 bg-transparent text-neutral-200 w-full"
             />
-            <datalist
-                id="existing-exercise-names">
+            <datalist id="existing-exercise-names">
                 {existingExerciseNames.map((name) => (
                     <option key={name} value={name} />
                 ))}
             </datalist>
 
-            <div className="flex flex-row flex-wrap justify-center gap-2">
+            <div className="flex flex-col gap-2 w-full">
                 {visibleExercises.map((exercise) => (
-                    <button
-                        className={"size-24 border"}
+                    <Button
                         key={exercise.id}
+                        variant="card"
+                        className="text-left"
                         onClick={() => onSelectExercise(exercise)}
                     >
                         {exercise.name}
-                    </button>
+                    </Button>
                 ))}
             </div>
 
@@ -105,7 +101,7 @@ export function ExerciseStep({ category, muscle, exercises, onSelectExercise, ex
             )}
 
             {noResults && (
-                <div className="flex flex-col items-center gap-2 px-4 w-full">
+                <div className="flex flex-col items-center gap-3 w-full">
                     <p className="text-xs text-neutral-500 text-center max-w-xs break-words">
                         Tip: name exercises "[Equipment] [Movement]" — e.g. "Dumbbell Incline Press."
                         Use "Triceps" not "Tricep" for two-arm exercises — for single-arm work, say so (e.g. "Single-Arm Dumbbell Row").
@@ -115,56 +111,39 @@ export function ExerciseStep({ category, muscle, exercises, onSelectExercise, ex
                         <div className="flex flex-col items-center gap-1">
                             <p className="text-xs text-neutral-400">How is this logged? (tap to select, multiple allowed)</p>
                             <div className="flex flex-wrap justify-center gap-1">
-                                {(["standard", "dumbbell", "bodyweight", "starting-weight"] as LoggingType[]).map((type) => (
+                                {(Object.keys(loggingTypeLabels) as LoggingType[]).map((type) => (
                                     <button
                                         key={type}
                                         type="button"
                                         onClick={() => toggleLoggingType(type)}
-                                        className={`px-3 py-1.5 border rounded-md text-xs ${
+                                        className={`px-3 py-1.5 border rounded-lg text-xs transition ${
                                             selectedLoggingTypes.has(type)
                                                 ? "bg-neutral-500 border-neutral-400"
                                                 : "border-neutral-600 text-neutral-400"
                                         }`}
                                     >
-                                        {type === "standard" && "Standard"}
-                                        {type === "dumbbell" && "Dumbbell"}
-                                        {type === "bodyweight" && "Bodyweight"}
-                                        {type === "starting-weight" && "Plate Calculator"}
+                                        {loggingTypeLabels[type]}
                                     </button>
                                 ))}
                             </div>
                         </div>
                     )}
 
-                    <button
-                        className={"size-24 border flex flex-col items-center justify-center p-1"}
+                    <Button
+                        variant="primary"
+                        className="w-full"
                         onClick={() =>
                             onCreateExercise(exactExistingMatch ?? query, [...selectedLoggingTypes])
                         }
                     >
-                        <p>➕</p>
-                        <p className="text-xs text-center break-words line-clamp-2">
-                            "{exactExistingMatch ?? query}"
-                        </p>
-                    </button>
+                        ➕ Create "{exactExistingMatch ?? query}"
+                    </Button>
                 </div>
             )}
 
-            <div className="flex flex-row">
-                <button
-                    className={"mt-4 size-16 border"}
-                    onClick={onBack}>
-                    🔙 Return
-                </button>
-                {onHome && (
-                    <button
-                        className="mt-4 size-16 border"
-                        onClick={onHome}
-                    >
-                        Home
-                    </button>
-                )}
-
+            <div className="flex gap-2 mt-2">
+                <Button variant="secondary" onClick={onBack}>← Return</Button>
+                {onHome && <Button variant="secondary" onClick={onHome}>Home</Button>}
             </div>
         </div>
     )

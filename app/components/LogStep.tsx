@@ -2,6 +2,11 @@ import { useState, useRef } from "react"
 import type {Exercise, LoggingType} from "../types/exercise.ts";
 import type {WorkoutEntry} from "../types/workoutEntry.ts";
 import { formatLine, type LastSessionRange } from "~/utils/formatWorkout";
+import { formatTimeInput } from "~/utils/formatTimeInput";
+import { Button } from "~/components/Button";
+import { Field } from "~/components/Field";
+import { SegmentedControl } from "~/components/SegmentedControl";
+import { PlatePicker } from "~/components/PlatePicker";
 
 type Props = {
     exercise: Exercise
@@ -12,7 +17,17 @@ type Props = {
     onHome: () => void
 }
 
+const STEPS_PER_FLOOR = 16;
+
 const LOGGING_TYPE_ORDER: LoggingType[] = ["dumbbell", "standard", "starting-weight", "bodyweight"];
+
+const LOGGING_TYPE_LABELS: Record<LoggingType, string> = {
+    standard: "Standard",
+    dumbbell: "Dumbbell",
+    "starting-weight": "Plate Calculator",
+    bodyweight: "Bodyweight",
+    timed: "Timed",
+};
 
 function sortLoggingTypes(types: LoggingType[]): LoggingType[] {
     return [...types].sort(
@@ -39,13 +54,24 @@ function formatBest(best: WorkoutEntry): string {
     return `${best.distance} mi in ${best.time}`;
 }
 
+function normalizeTime(input: string) {
+    const trimmed = input.trim();
+    if (/^\d+$/.test(trimmed)) return `${trimmed}:00`;
+    if (/^\d+:\d{2}$/.test(trimmed)) return trimmed;
+    if (/^\d+:\d{2}:\d{2}$/.test(trimmed)) return trimmed;
+    return null;
+}
+
+function InfoRow({label, value, accent}: {label: string; value: string; accent?: boolean}) {
+    return (
+        <div className="flex items-center justify-between gap-3 px-3 py-2">
+            <span className={`text-xs ${accent ? "text-yellow-400" : "text-neutral-400"}`}>{label}</span>
+            <span className="text-sm font-semibold text-neutral-100">{value}</span>
+        </div>
+    );
+}
+
 export function LogStep({exercise, onSubmit, onBack, onHome, personalBest, lastSession}: Props) {
-    const STEPS_PER_FLOOR = 16;
-
-    const [floors, setFloors] = useState("");
-    const [stairTime, setStairTime] = useState("");
-    const [duration, setDuration] = useState(""); // for "timed" exercises like Plank
-
     const isStairMaster = exercise.name === "Stair Master";
     const isTimed = exercise.loggingType === "timed";
 
@@ -55,19 +81,29 @@ export function LogStep({exercise, onSubmit, onBack, onHome, personalBest, lastS
     const isBodyweight = selectedLoggingType === "bodyweight";
     const isDumbbell = selectedLoggingType === "dumbbell";
     const isStartingWeight = selectedLoggingType === "starting-weight";
+
     const [weight, setWeight] = useState("");
     const [reps, setReps] = useState("");
     const [distance, setDistance] = useState("");
     const [time, setTime] = useState("");
     const [steps, setSteps] = useState("");
-    const [usePlateCalc, setUsePlateCalc] = useState(exercise.loggingType === "starting-weight");
+    const [floors, setFloors] = useState("");
+    const [stairTime, setStairTime] = useState("");
+    const [duration, setDuration] = useState("");
     const [barWeight, setBarWeight] = useState("45");
-    const [perSideWeight, setPerSideWeight] = useState("");
     const [perHandWeight, setPerHandWeight] = useState("");
-
-    const PLATE_SIZES = [45, 35, 25, 10, 5, 2.5];
-
     const [plateCounts, setPlateCounts] = useState<Record<number, number>>({});
+
+    const weightInputRef = useRef<HTMLInputElement>(null);
+    const repsInputRef = useRef<HTMLInputElement>(null);
+    const distanceInputRef = useRef<HTMLInputElement>(null);
+    const timeInputRef = useRef<HTMLInputElement>(null);
+
+    const perSideFromPlates = Object.entries(plateCounts).reduce(
+        (sum, [size, count]) => sum + Number(size) * count,
+        0
+    );
+    const plateTotal = (Number(barWeight) || 0) + perSideFromPlates * 2;
 
     function addPlate(size: number) {
         setPlateCounts((prev) => ({ ...prev, [size]: (prev[size] ?? 0) + 1 }));
@@ -81,53 +117,16 @@ export function LogStep({exercise, onSubmit, onBack, onHome, personalBest, lastS
         });
     }
 
-    function resetPlates() {
-        setPlateCounts({});
-    }
-
-    const perSideFromPlates = Object.entries(plateCounts).reduce(
-        (sum, [size, count]) => sum + Number(size) * count,
-        0
-    );
-
     function handleFloorsChange(value: string) {
         setFloors(value);
-        const floorsNum = Number(value);
-        if (value && !isNaN(floorsNum)) {
-            setSteps(String(Math.round(floorsNum * STEPS_PER_FLOOR)));
-        } else {
-            setSteps("");
-        }
+        const n = Number(value);
+        setSteps(value && !isNaN(n) ? String(Math.round(n * STEPS_PER_FLOOR)) : "");
     }
 
     function handleStepsChange(value: string) {
         setSteps(value);
-        const stepsNum = Number(value);
-        if (value && !isNaN(stepsNum)) {
-            setFloors(String(Math.round(stepsNum / STEPS_PER_FLOOR)));
-        } else {
-            setFloors("");
-        }
-    }
-
-    const weightInputRef = useRef<HTMLInputElement>(null);
-    const repsInputRef = useRef<HTMLInputElement>(null);
-    const distanceInputRef = useRef<HTMLInputElement>(null);
-    const timeInputRef = useRef<HTMLInputElement>(null);
-    const stepsInputRef = useRef<HTMLInputElement>(null);
-
-    function normalizeTime(input: string){
-        const trimmed = input.trim();
-        if (/^\d+$/.test(trimmed)) {
-            return `${trimmed}:00`;
-        }
-        if (/^\d+:\d{2}$/.test(trimmed)) {
-            return trimmed;
-        }
-        if (/^\d+:\d{2}:\d{2}$/.test(trimmed)) {
-            return trimmed;
-        }
-        return null;
+        const n = Number(value);
+        setFloors(value && !isNaN(n) ? String(Math.round(n / STEPS_PER_FLOOR)) : "");
     }
 
     function handleSubmit(): boolean {
@@ -147,7 +146,7 @@ export function LogStep({exercise, onSubmit, onBack, onHome, personalBest, lastS
                 return false;
             }
 
-            const workout: WorkoutEntry = {
+            onSubmit({
                 id: crypto.randomUUID(),
                 exercise: exercise.name,
                 category: exercise.category,
@@ -155,10 +154,8 @@ export function LogStep({exercise, onSubmit, onBack, onHome, personalBest, lastS
                 steps: stepsNumber,
                 floors: Number(floors) || undefined,
                 time: normalizedTime,
-                createdAt: new Date()
-            }
-
-            onSubmit(workout);
+                createdAt: new Date(),
+            });
             setSteps("");
             setFloors("");
             setStairTime("");
@@ -176,499 +173,289 @@ export function LogStep({exercise, onSubmit, onBack, onHome, personalBest, lastS
                 return false;
             }
 
-            const workout: WorkoutEntry = {
+            onSubmit({
                 id: crypto.randomUUID(),
                 exercise: exercise.name,
                 category: exercise.category,
                 muscle: exercise.muscle,
                 time: normalizedDuration,
                 loggingType: "timed",
-                createdAt: new Date()
-            }
-
-            onSubmit(workout);
+                createdAt: new Date(),
+            });
             setDuration("");
             return true;
         }
 
-        if (exercise.category === "cardio"){
+        if (exercise.category === "cardio") {
             const normalizedTime = normalizeTime(time);
             const distanceNumber = Number(distance);
-            if (!distance || !time){
+            if (!distance || !time) {
                 alert("Please fill in all fields");
                 return false;
             }
-            if (distanceNumber <= 0){
+            if (distanceNumber <= 0) {
                 alert("Distance must be greater than 0");
                 return false;
             }
-            if (!normalizedTime){
+            if (!normalizedTime) {
                 alert("Time must be mm or mm:ss");
                 return false;
             }
 
-            const workout: WorkoutEntry = {
+            onSubmit({
                 id: crypto.randomUUID(),
                 exercise: exercise.name,
                 category: exercise.category,
                 muscle: exercise.muscle,
-                distance: Number(distance),
+                distance: distanceNumber,
                 time: normalizedTime,
-                createdAt: new Date()
-            }
-
-            onSubmit(workout);
-
+                createdAt: new Date(),
+            });
             setDistance("");
             setTime("");
             return true;
-
-        } else {
-            const effectiveWeight = isStartingWeight && usePlateCalc
-                ? (Number(barWeight) || 0) + perSideFromPlates * 2
-                : isDumbbell
-                    ? (Number(perHandWeight) || 0) * 2
-                    : (weight ? Number(weight) : 0);
-
-            if (!isBodyweight && !isDumbbell && !isStartingWeight && !weight) {
-                alert("Please fill in all fields");
-                return false;
-            }
-
-            if (isStartingWeight && !usePlateCalc && !weight) {
-                alert("Please fill in all fields");
-                return false;
-            }
-
-            if (isStartingWeight && usePlateCalc && !barWeight) {
-                alert("Please enter the starting weight");
-                return false;
-            }
-
-            if (isDumbbell && !perHandWeight) {
-                alert("Please fill in all fields");
-                return false;
-            }
-
-            const repsNumber = Number(reps);
-
-            if (!reps) {
-                alert("Please fill in all fields");
-                return false;
-            }
-
-            if (!isBodyweight && effectiveWeight <= 0) {
-                alert("Weight must be greater than 0");
-                return false;
-            }
-
-            if (repsNumber <= 0) {
-                alert("Reps must be greater than 0");
-                return false;
-            }
-
-            const workout: WorkoutEntry = {
-                id: crypto.randomUUID(),
-                exercise: exercise.name,
-                category: exercise.category,
-                muscle: exercise.muscle,
-                weight: effectiveWeight,
-                reps: Number(reps),
-                loggingType: selectedLoggingType,
-                createdAt: new Date()
-            }
-
-            onSubmit(workout);
-
-            setWeight("")
-            setReps("")
-            setPerSideWeight("")
-            setPerHandWeight("")
-            setPlateCounts({});
-            return true;
-        }
-    }
-
-    function handleWeightKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-        if (e.key === "Enter") {
-            e.preventDefault();
-            repsInputRef.current?.focus();
-        }
-    }
-
-    function handleRepsKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-        if (e.key === "Enter") {
-            e.preventDefault();
-            if (handleSubmit()) {
-                weightInputRef.current?.focus();
-            }
-        }
-    }
-
-    function handleBarWeightKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-        if (e.key === "Enter") {
-            e.preventDefault();
-            repsInputRef.current?.focus();
-        }
-    }
-
-    function handleDistanceKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-        if (e.key === "Enter") {
-            e.preventDefault();
-            timeInputRef.current?.focus();
-        }
-    }
-
-    function handleTimeKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-        if (e.key === "Enter") {
-            e.preventDefault();
-            if (handleSubmit()) {
-                distanceInputRef.current?.focus();
-            }
-        }
-    }
-
-    function handleStepsKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-        if (e.key === "Enter") {
-            e.preventDefault();
-            if (handleSubmit()) {
-                stepsInputRef.current?.focus();
-            }
-        }
-    }
-
-    function handleTimeChange(e: React.ChangeEvent<HTMLInputElement>) {
-        const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 6); // up to hhmmss
-        let formatted = digitsOnly;
-
-        if (digitsOnly.length > 4) {
-            // h:mm:ss
-            const hours = digitsOnly.slice(0, digitsOnly.length - 4);
-            const minutes = digitsOnly.slice(-4, -2);
-            const seconds = digitsOnly.slice(-2);
-            formatted = `${hours}:${minutes}:${seconds}`;
-        } else if (digitsOnly.length > 2) {
-            // mm:ss
-            formatted = `${digitsOnly.slice(0, digitsOnly.length - 2)}:${digitsOnly.slice(-2)}`;
         }
 
-        setTime(formatted);
+        // Strength exercises
+        const effectiveWeight = isStartingWeight
+            ? plateTotal
+            : isDumbbell
+                ? (Number(perHandWeight) || 0) * 2
+                : (weight ? Number(weight) : 0);
+
+        if (!isBodyweight && !isDumbbell && !isStartingWeight && !weight) {
+            alert("Please fill in all fields");
+            return false;
+        }
+        if (isStartingWeight && !barWeight) {
+            alert("Please enter the starting weight");
+            return false;
+        }
+        if (isDumbbell && !perHandWeight) {
+            alert("Please fill in all fields");
+            return false;
+        }
+        if (!reps) {
+            alert("Please fill in all fields");
+            return false;
+        }
+        if (!isBodyweight && effectiveWeight <= 0) {
+            alert("Weight must be greater than 0");
+            return false;
+        }
+        if (Number(reps) <= 0) {
+            alert("Reps must be greater than 0");
+            return false;
+        }
+
+        onSubmit({
+            id: crypto.randomUUID(),
+            exercise: exercise.name,
+            category: exercise.category,
+            muscle: exercise.muscle,
+            weight: effectiveWeight,
+            reps: Number(reps),
+            loggingType: selectedLoggingType,
+            createdAt: new Date(),
+        });
+
+        setWeight("");
+        setReps("");
+        setPerHandWeight("");
+        setPlateCounts({});
+        return true;
     }
 
-    const inputClass = "border rounded-md px-3 py-2 bg-transparent text-neutral-200 w-32 text-center";
+    // Enter key helpers
+    function onEnter(action: () => void) {
+        return (e: React.KeyboardEvent<HTMLInputElement>) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                action();
+            }
+        };
+    }
+    const focusReps = onEnter(() => repsInputRef.current?.focus());
+    const submitThenFocusWeight = onEnter(() => {
+        if (handleSubmit()) weightInputRef.current?.focus();
+    });
+    const focusTime = onEnter(() => timeInputRef.current?.focus());
+    const submitThenFocusDistance = onEnter(() => {
+        if (handleSubmit()) distanceInputRef.current?.focus();
+    });
+
+    const repsField = (
+        <Field
+            ref={repsInputRef}
+            label="Reps"
+            type="number"
+            inputMode="numeric"
+            value={reps}
+            onChange={(e) => setReps(e.target.value)}
+            onKeyDown={submitThenFocusWeight}
+        />
+    );
+
+    const lastDate = lastSession?.date.toLocaleDateString(undefined, {month: "short", day: "numeric"});
 
     return (
-        <div className={"flex flex-col items-center gap-2"}>
+        <div className="flex flex-col items-center gap-4 w-full max-w-sm px-4">
+            <h2 className="text-2xl font-bold text-center">{exercise.name}</h2>
 
-            <h2 className={"text-2xl font-bold"}>{exercise.name}</h2>
-
-            {personalBest && (
-                <p className="text-sm text-yellow-400 text-center">
-                    🏆 Personal best: {formatBest(personalBest)}
-                </p>
-            )}
-
-            {lastSession && (
-                <p className="text-xs text-neutral-400 text-center">
-                    Last time ({lastSession.date.toLocaleDateString(undefined, {month: "short", day: "numeric"})}):{" "}
-                    {lastSession.setCount > 1 ? (
-                        <>
-                            started {formatLine(lastSession.first)} · heaviest {formatLine(lastSession.heaviest)}
-                        </>
-                    ) : (
-                        formatLine(lastSession.first)
+            {(personalBest || lastSession) && (
+                <div className="flex flex-col items-center gap-0.5 text-center">
+                    {personalBest && (
+                        <p className="text-sm text-yellow-400">
+                            🏆 {formatBest(personalBest)}
+                        </p>
                     )}
-                </p>
+                    {lastSession && (
+                        <p className="text-xs text-neutral-400">
+                            {lastDate}:{" "}
+                            {lastSession.setCount > 1
+                                ? <>{formatLine(lastSession.first)} → {formatLine(lastSession.heaviest)}</>
+                                : formatLine(lastSession.first)}
+                        </p>
+                    )}
+                </div>
             )}
 
             {exercise.allowedLoggingTypes && exercise.allowedLoggingTypes.length > 1 && (
-                <div className="flex justify-center mb-4">
-                    <div className="flex border border-neutral-500 rounded-md overflow-hidden text-sm">
-                        {sortLoggingTypes(exercise.allowedLoggingTypes).map((type) => (
-                            <button
-                                key={type}
-                                type="button"
-                                onClick={() => {
-                                    setSelectedLoggingType(type);
-                                    setUsePlateCalc(type === "starting-weight");
-                                }}
-                                className={`px-3 py-1.5 ${
-                                    selectedLoggingType === type ? "bg-neutral-500" : ""
-                                }`}
-                            >
-                                {type === "standard" && "Standard"}
-                                {type === "dumbbell" && "Dumbbell"}
-                                {type === "starting-weight" && "Plate Calculator"}
-                                {type === "bodyweight" && "Bodyweight"}
-                                {type === "timed" && "Timed"}
-                            </button>
-                        ))}
-                    </div>
-                </div>
+                <SegmentedControl
+                    value={selectedLoggingType}
+                    onChange={setSelectedLoggingType}
+                    options={sortLoggingTypes(exercise.allowedLoggingTypes).map((t) => ({
+                        value: t,
+                        label: LOGGING_TYPE_LABELS[t],
+                    }))}
+                />
             )}
 
             {isStairMaster ? (
-                <div className="flex flex-col items-center gap-2">
-                    <div className="flex gap-2">
-                        <div className="flex flex-col items-center">
-                            <label className="text-xs text-neutral-400">Floors</label>
-                            <input
-                                type="number"
-                                inputMode="numeric"
-                                value={floors}
-                                onChange={(e) => handleFloorsChange(e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                        <p className="font-bold pt-6">=</p>
-                        <div className="flex flex-col items-center">
-                            <label className="text-xs text-neutral-400">Steps</label>
-                            <input
-                                type="number"
-                                inputMode="numeric"
-                                value={steps}
-                                onChange={(e) => handleStepsChange(e.target.value)}
-                                className={inputClass}
-                            />
-                        </div>
-                    </div>
-                    <div className="flex flex-col items-center">
-                        <label className="text-xs text-neutral-400">Time</label>
-                        <input
-                            ref={timeInputRef}
-                            type="text"
+                <div className="flex flex-col items-center gap-3 w-full">
+                    <div className="grid grid-cols-2 gap-3 w-full">
+                        <Field
+                            label="Floors"
+                            type="number"
                             inputMode="numeric"
-                            placeholder="h:mm:ss"
-                            value={stairTime}
-                            onChange={(e) => {
-                                const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 6);
-                                let formatted = digitsOnly;
-                                if (digitsOnly.length > 4) {
-                                    formatted = `${digitsOnly.slice(0, digitsOnly.length - 4)}:${digitsOnly.slice(-4, -2)}:${digitsOnly.slice(-2)}`;
-                                } else if (digitsOnly.length > 2) {
-                                    formatted = `${digitsOnly.slice(0, digitsOnly.length - 2)}:${digitsOnly.slice(-2)}`;
-                                }
-                                setStairTime(formatted);
-                            }}
-                            className={inputClass}
+                            value={floors}
+                            onChange={(e) => handleFloorsChange(e.target.value)}
+                        />
+                        <Field
+                            label="Steps"
+                            type="number"
+                            inputMode="numeric"
+                            value={steps}
+                            onChange={(e) => handleStepsChange(e.target.value)}
                         />
                     </div>
-                </div>
-            ) : isTimed ? (
-                <div className="flex flex-col items-center">
-                    <label className="text-xs text-neutral-400">Duration</label>
-                    <input
+                    <p className="text-xs text-neutral-500">{STEPS_PER_FLOOR} steps per floor</p>
+                    <Field
+                        label="Time"
                         type="text"
                         inputMode="numeric"
                         placeholder="h:mm:ss"
-                        value={duration}
-                        onChange={(e) => {
-                            const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 6);
-                            let formatted = digitsOnly;
-                            if (digitsOnly.length > 4) {
-                                formatted = `${digitsOnly.slice(0, digitsOnly.length - 4)}:${digitsOnly.slice(-4, -2)}:${digitsOnly.slice(-2)}`;
-                            } else if (digitsOnly.length > 2) {
-                                formatted = `${digitsOnly.slice(0, digitsOnly.length - 2)}:${digitsOnly.slice(-2)}`;
-                            }
-                            setDuration(formatted);
-                        }}
-                        className={inputClass}
+                        value={stairTime}
+                        onChange={(e) => setStairTime(formatTimeInput(e.target.value))}
                     />
                 </div>
+            ) : isTimed ? (
+                <Field
+                    label="Duration"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="h:mm:ss"
+                    value={duration}
+                    onChange={(e) => setDuration(formatTimeInput(e.target.value))}
+                />
             ) : exercise.category === "cardio" ? (
-                <div className="flex gap-2">
-                    <input
+                <div className="grid grid-cols-2 gap-3 w-full">
+                    <Field
                         ref={distanceInputRef}
+                        label="Distance (mi)"
                         type="number"
                         inputMode="decimal"
-                        placeholder="Distance (mi)"
                         value={distance}
                         onChange={(e) => setDistance(e.target.value)}
-                        onKeyDown={handleDistanceKeyDown}
-                        className={inputClass}
+                        onKeyDown={focusTime}
                     />
-
-                    <input
+                    <Field
                         ref={timeInputRef}
-                        inputMode="numeric"
+                        label="Time"
                         type="text"
-                        placeholder="Time (mm:ss)"
+                        inputMode="numeric"
+                        placeholder="mm:ss"
                         value={time}
-                        onChange={handleTimeChange}
-                        onKeyDown={handleTimeKeyDown}
-                        className={inputClass}
+                        onChange={(e) => setTime(formatTimeInput(e.target.value))}
+                        onKeyDown={submitThenFocusDistance}
+                    />
+                </div>
+            ) : isDumbbell ? (
+                <div className="grid grid-cols-2 gap-3 w-full items-start">
+                    <Field
+                        ref={weightInputRef}
+                        label="Per hand (lbs)"
+                        type="number"
+                        inputMode="decimal"
+                        value={perHandWeight}
+                        onChange={(e) => setPerHandWeight(e.target.value)}
+                        onKeyDown={focusReps}
+                        hint={`Total: ${(Number(perHandWeight) || 0) * 2} lbs`}
+                    />
+                    {repsField}
+                </div>
+            ) : isStartingWeight ? (
+                <div className="flex flex-col items-center gap-3 w-full">
+                    <div className="grid grid-cols-2 gap-3 w-full">
+                        <Field
+                            label="Bar / base (lbs)"
+                            type="number"
+                            inputMode="decimal"
+                            value={barWeight}
+                            onChange={(e) => setBarWeight(e.target.value)}
+                            onKeyDown={focusReps}
+                            onFocus={(e) => e.target.select()}
+                        />
+                        {repsField}
+                    </div>
+
+                    <div className="flex w-full items-center justify-between rounded-xl border border-neutral-700 px-4 py-3">
+                        <span className="text-sm text-neutral-400">
+                            {perSideFromPlates} per side × 2 + bar
+                        </span>
+                        <span className="text-2xl font-bold text-yellow-400">{plateTotal} lbs</span>
+                    </div>
+
+                    <PlatePicker
+                        counts={plateCounts}
+                        onAdd={addPlate}
+                        onRemove={removePlate}
+                        onReset={() => setPlateCounts({})}
                     />
                 </div>
             ) : (
-                <>
-                    {isDumbbell ? (
-                        <div className="flex gap-2 items-start">
-                            <div className="flex flex-col items-center">
-                                <label className="text-xs text-neutral-400 whitespace-nowrap">Per hand</label>
-                                <input
-                                    type="number"
-                                    inputMode="decimal"
-                                    value={perHandWeight}
-                                    onChange={(e) => setPerHandWeight(e.target.value)}
-                                    className={inputClass}
-                                />
-                                <p className="text-xs text-neutral-500 mt-1">
-                                    Total: {(Number(perHandWeight) || 0) * 2} lbs
-                                </p>
-                            </div>
-                            <p className="font-bold pt-6">x</p>
-                            <div className="flex flex-col items-center">
-                                <label className="text-xs text-neutral-400 invisible">Reps</label>
-                                <input
-                                    ref={repsInputRef}
-                                    type="number"
-                                    inputMode="numeric"
-                                    placeholder="Reps"
-                                    value={reps}
-                                    onChange={(e) => setReps(e.target.value)}
-                                    onKeyDown={handleRepsKeyDown}
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
-                    ) : usePlateCalc && isStartingWeight ? (
-                        <div className="flex flex-col items-center gap-3">
-                            <div className="flex flex-col sm:flex-row gap-2 items-center sm:items-end">
-                                <div className="flex flex-col items-center">
-                                    <label className="text-xs text-neutral-400">Bar/base</label>
-                                    <input
-                                        type="number"
-                                        inputMode="decimal"
-                                        value={barWeight}
-                                        onChange={(e) => setBarWeight(e.target.value)}
-                                        onKeyDown={handleBarWeightKeyDown}
-                                        onFocus={(e) => e.target.select()}
-                                        className={inputClass}
-                                    />
-                                </div>
-                                <p className="font-bold sm:pb-2">+</p>
-                                <div className="flex flex-col items-center">
-                                    <label className="text-xs text-neutral-400">Per side</label>
-                                    <input
-                                        type="number"
-                                        value={perSideFromPlates}
-                                        readOnly
-                                        className={`${inputClass} bg-neutral-700`}
-                                    />
-                                </div>
-                                <p className="font-bold sm:pb-2">x2 =</p>
-                                <div className="flex flex-col items-center">
-                                    <label className="text-xs text-yellow-400">Total</label>
-                                    <div className={`${inputClass} bg-neutral-700 text-yellow-400 font-bold flex items-center justify-center`}>
-                                        {(Number(barWeight) || 0) + perSideFromPlates * 2}
-                                    </div>
-                                </div>
-                                <p className="font-bold sm:pb-2">x</p>
-                                <div className="flex flex-col items-center">
-                                    <label className="text-xs text-neutral-400">Reps</label>
-                                    <input
-                                        ref={repsInputRef}
-                                        type="number"
-                                        inputMode="numeric"
-                                        placeholder="Reps"
-                                        value={reps}
-                                        onChange={(e) => setReps(e.target.value)}
-                                        onKeyDown={handleRepsKeyDown}
-                                        className={inputClass}
-                                    />
-                                </div>
-                            </div>
-
-                            <p className="text-xs text-neutral-400">Plates (per side)</p>
-                            <div className="flex flex-wrap justify-center gap-2">
-                                {PLATE_SIZES.map((size) => (
-                                    <div key={size} className="flex flex-col items-center gap-1">
-                                        <button
-                                            type="button"
-                                            onClick={() => addPlate(size)}
-                                            className="size-14 border rounded-md bg-neutral-700 font-bold text-sm hover:bg-neutral-600"
-                                        >
-                                            {size}
-                                        </button>
-                                        <div className="flex items-center gap-1 text-xs text-neutral-400">
-                                            <button
-                                                type="button"
-                                                onClick={() => removePlate(size)}
-                                                className="px-1 border rounded"
-                                                disabled={!plateCounts[size]}
-                                            >
-                                                −
-                                            </button>
-                                            <span>x{plateCounts[size] ?? 0}</span>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={resetPlates}
-                                disabled={!Object.values(plateCounts).some((c) => c > 0)}
-                                className="text-xs text-red-400 underline disabled:opacity-0 disabled:cursor-default h-4"
-                            >
-                                Reset plates
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="flex gap-2 items-end">
-                            <div className="flex flex-col items-center">
-                                {isBodyweight && (
-                                    <label className="text-xs text-neutral-400 whitespace-nowrap">Add weight (optional)</label>
-                                )}
-                                <input
-                                    ref={weightInputRef}
-                                    type="number"
-                                    inputMode="decimal"
-                                    placeholder={isBodyweight ? "0" : "Weight (lbs)"}
-                                    value={weight}
-                                    onChange={(e) => setWeight(e.target.value)}
-                                    onKeyDown={handleWeightKeyDown}
-                                    className={inputClass}
-                                />
-                            </div>
-
-                            <p className="font-bold pb-2">x</p>
-
-                            <div className="flex flex-col items-center">
-                                {isBodyweight && <label className="text-xs text-neutral-400">&nbsp;</label>}
-                                <input
-                                    ref={repsInputRef}
-                                    type="number"
-                                    inputMode="numeric"
-                                    placeholder="Reps"
-                                    value={reps}
-                                    onChange={(e) => setReps(e.target.value)}
-                                    onKeyDown={handleRepsKeyDown}
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
-                    )}
-                </>
+                <div className="grid grid-cols-2 gap-3 w-full">
+                    <Field
+                        ref={weightInputRef}
+                        label={isBodyweight ? "Added weight (optional)" : "Weight (lbs)"}
+                        type="number"
+                        inputMode="decimal"
+                        placeholder={isBodyweight ? "0" : ""}
+                        value={weight}
+                        onChange={(e) => setWeight(e.target.value)}
+                        onKeyDown={focusReps}
+                    />
+                    {repsField}
+                </div>
             )}
-            <button
-                className={"size-24 border bg-green-700"}
-                onClick={handleSubmit}>
-                Save Workout
-            </button>
 
-            <div className="flex flex-row">
-                <button
-                    className={"mt-4 size-16 border"}
-                    onClick={onBack}>
-                    🔙 Return
-                </button>
-                <button
-                    className="mt-4 size-16 border"
-                    onClick={onHome}
-                >
-                    Home
-                </button>
+            <Button variant="primary" className="w-full py-3 text-lg" onClick={() => handleSubmit()}>
+                Save Workout
+            </Button>
+
+            <div className="flex gap-2">
+                <Button variant="secondary" onClick={onBack}>← Return</Button>
+                <Button variant="secondary" onClick={onHome}>Home</Button>
             </div>
         </div>
     )
